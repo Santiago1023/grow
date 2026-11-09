@@ -100,6 +100,8 @@ markdown_extensions:
       custom_checkbox: true
   - footnotes
   - tables
+  - attr_list               # { width="500" } after an image to resize it
+  - md_in_html              # <figure markdown> blocks, for image captions
 
 repo_url: https://github.com/Santiago1023/grow
 edit_uri: edit/main/docs/
