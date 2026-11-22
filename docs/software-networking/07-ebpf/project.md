@@ -71,3 +71,14 @@ Coming soon
 
 - [eBPF documentation](https://docs.ebpf.io/)
 - [Code examples from Liz Rice's Learning eBPF book](https://github.com/lizrice/learning-ebpf)
+
+
+## a good start
+
+v7.1 kernel version
+arch linux
+ubuntu 26.4
+
+- learn how to use, compile, edit
+- learn what eBPF is
+- writing eBPF programs and load to the kernel
