@@ -48,7 +48,10 @@ nav:
       - eBPF:
           - software-networking/07-ebpf/index.md
           - Project: software-networking/07-ebpf/project.md
-      - Laboratories: software-networking/labs/index.md
+      - Laboratories:
+          - software-networking/labs/index.md
+          - Lab 1 - Pcap: software-networking/labs/01-pcap/index.md
+          - Lab 2 - eBPF: software-networking/labs/02-ebpf/index.md
 
   # ── Original KubeSkills GROW template (kept for future features) ──
   # The files live in docs/; uncomment a block to publish it again.
