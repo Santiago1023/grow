@@ -1,8 +1,12 @@
 # Linux Network Stack
 
+The Linux network stack is the part of the kernel that takes a packet from the NIC to the application. These notes cover the basics of the kernel, the journey of a received packet, and the tools that can act on it along the way.
+
 ---
 
-## Overall structure
+## The Linux kernel
+
+### Overall structure
 
 Alongside the classes, I have understood the kernel as a program that runs behind the scenes in our devices and computers, and is composed of many subcomponents that make possible all the functionalities of the servers and computers in the world.
 
@@ -13,8 +17,7 @@ We need to know that in our operating systems there are two main spaces: the use
   <figcaption>Linux kernel architecture (source: Software Networking course)</figcaption>
 </figure>
 
-
-## Kernel and CPU cores
+### Kernel and CPU cores
 
 Kernel routines may run concurrently on multiple CPU cores.
 
@@ -30,7 +33,7 @@ When we are dealing with the kernel we must understand three types of interrupts
 
 Internally, they are handled by an interrupt table that has an index from 0 to 255, and each index corresponds to a specific interrupt.
 
-## Interrupts and polling
+### Interrupts and polling
 
 Each interrupt is associated with an Interrupt Service Routine (ISR), which requires a context switch.
 
@@ -52,7 +55,7 @@ Here I think we will focus more, because it is the core of networking in the Lin
 
 Class by class, we will be defining concepts, and learning how this works in the real world, and how I need to understand it for the projects and laboratories.
 
-## Socket buffer
+### Socket buffer
 
 - Structure that keeps data and metadata of the packet during its journey in the network stack
 - Objective: offer an efficient and uniform way for any kernel component to get access to the packet, its metadata (e.g., interface it was received from, timestamp when available) and the most useful fields (e.g., IP addresses, TCP/UDP ports)
@@ -146,7 +149,9 @@ struct sk_buff {
 
 ---
 
-## Netfilter
+## Netfilter and iptables
+
+### Netfilter
 
 The Netfilter subsystem is a component of the kernel that allows you to intercept and mangle packets that flow through the network stack.
 
@@ -159,13 +164,13 @@ Supported operations include:
 
 Netfilter works in L3, and it has 5 hooks (points in the stack where it can act on the packets): PRE_ROUTING, LOCAL_IN, FORWARD, LOCAL_OUT and POST_ROUTING.
 
-## iptables
+### iptables
 
 - iptables is a userspace program that can be used to push IP packet filter rules on the built-in Linux kernel firewall, which is implemented as a set of different Netfilter modules
 - This tool must be executed as root and allows the system administrator to define tables containing chains of rules that can be applied to network packets
 - This tool allows you to use the Linux kernel as a firewall, as a NAT, or as a load balancer
 
-## iptables: chains
+### iptables chains
 
 There are three different paths (chains) in the Linux kernel where we can push Netfilter rules:
 
@@ -182,14 +187,14 @@ These are the chains of the `filter` table. The `nat` and `mangle` tables also u
 
 ---
 
-## Concepts that I did not understand in class
+## Answers to my questions
 
 There are some concepts that I did not really understand, so I searched for them to try to learn them, or at least know the reason and the functionality of why they exist in the kernel.
 
 !!! info
     The definitions of this section were written by Claude, except for tcpdump.
 
-### Livelock
+### What is livelock?
 
 **In one sentence:** the system is very busy all the time, but it does not make any real progress.
 
@@ -197,7 +202,7 @@ In networking this is called **receive livelock**. If every received packet gene
 
 This is the problem that NAPI solves.
 
-### What is NAPI
+### What is NAPI?
 
 **NAPI** (New API) is the mixed approach described in [Interrupts and polling](#interrupts-and-polling):
 
@@ -208,13 +213,13 @@ This is the problem that NAPI solves.
 
 So, with low traffic it works with interrupts (no wasted CPU), and with high traffic it works with polling (no livelock).
 
-### What is skb allocation
+### What is skb allocation?
 
 It is the moment when the kernel reserves memory for a new socket buffer: the `sk_buff` structure and the buffer for the data of the packet. It happens in the driver poll method (step 4), once **for every packet**.
 
 It is important because it is one of the most expensive operations of the Linux network stack: allocating and initializing memory for millions of packets per second takes a lot of CPU time and cache (the `sk_buff` structure alone is more than 200 bytes). This is why the fastest solutions try to avoid it: XDP runs **before** the skb allocation, and DPDK uses buffers that are allocated only once, at the beginning.
 
-### What is eBPF/XDP
+### What is eBPF/XDP?
 
 **eBPF** is a technology that allows us to load small programs into the kernel while it is running, without changing the kernel source code or loading kernel modules. Before running, each program is checked by the **verifier**, to make sure that it is safe and cannot crash the kernel.
 
@@ -231,7 +236,7 @@ The XDP program reads the raw packet and returns an action:
 
 It is used for things like dropping DDoS traffic or load balancing. If the driver does not support XDP, there is a slower version, the **generic XDP**, which runs after the skb is allocated (step 5).
 
-### What is eBPF/TC
+### What is eBPF/TC?
 
 It is an eBPF program attached to the **Traffic Control** hook, instead of the XDP hook. The differences with XDP are:
 
@@ -244,7 +249,7 @@ It is an eBPF program attached to the **Traffic Control** hook, instead of the X
 
 TC is a good option when we need the metadata of the skb or when we want to process the packets that leave the machine. For example, Cilium (the Kubernetes network plugin) uses eBPF programs on both XDP and TC.
 
-### What is DPDK
+### What is DPDK?
 
 **DPDK** (Data Plane Development Kit) is a set of libraries and drivers to process packets very fast **in user space**, completely bypassing the kernel network stack (*kernel bypass*).
 
@@ -261,7 +266,7 @@ The price to pay:
 
 XDP was created as a middle point: high performance, but staying inside the kernel and keeping all its tools.
 
-### What is tcpdump
+### What is tcpdump?
 
 tcpdump is a command line packet capture utility. It is very useful to analyze the network when you don't have a desktop environment.
 It allows you to apply a chain of filters to the capture, display it directly on your command line, or create a .pcap file that can then be analyzed using a graphical interface tool like Wireshark.
@@ -282,7 +287,7 @@ sudo tcpdump -i eth0 -w capture.pcap         # save to a file for Wireshark
 
 ---
 
-## Learning outcome
+## Key takeaways
 
 Honestly, I felt a little lost with these new topics, but by trying to define them and reading them again and again, something stays in my mind, and I know that after some days, if I come back to these topics, I will be better able to understand them.
 
@@ -298,3 +303,21 @@ In L3 we can apply Netfilter operations (for example, with iptables), and in L4 
 
 So, I noticed that we can do really interesting things to protect our applications, because with any packet that arrives at the NIC of our servers, we can do many things before it reaches the application itself.
 It needs to pass through the different network layers, the filters we defined, and many other functionalities that I will be learning.
+
+## Open questions
+
+- [x] [What is livelock?](#what-is-livelock)
+- [x] [What is NAPI?](#what-is-napi)
+- [x] [What is skb allocation?](#what-is-skb-allocation)
+- [x] [What is eBPF/XDP?](#what-is-ebpfxdp)
+- [x] [What is eBPF/TC?](#what-is-ebpftc)
+- [x] [What is DPDK?](#what-is-dpdk)
+- [x] [What is tcpdump?](#what-is-tcpdump)
+
+---
+
+## Resources
+
+- [Software Packet Filtering](../04-software-packet-filtering/index.md): how packets are captured and filtered
+- [Pcap Programming](../05-pcap-programming/index.md): tcpdump options and libpcap
+- [eBPF class notes](../07-ebpf/index.md): more details about eBPF and XDP

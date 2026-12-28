@@ -1,10 +1,12 @@
-# Architecture of network devices
+# Architecture of Network Devices
+
+Network devices have to process every packet before the next one arrives. These notes cover how the work is divided into planes, why memory latency matters so much, and the hardware used to process packets.
 
 ---
 
-## Data vs Control vs Management plane
+## Data, control and management planes
 
-Basic functionalities of:
+### Basic functionalities
 
 - Data plane: in charge of handling packets, as fast as possible.
 
@@ -12,7 +14,7 @@ Basic functionalities of:
 
 - Management plane: it supervises the network device and the services running in it.
 
-## Requirements of each plane
+### Requirements of each plane
 
 - The management plane is where the administrator configures the device.
 
@@ -28,8 +30,8 @@ Basic functionalities of:
 
 The type of memory and how we access it are very important.
 
-In this part, there were many concepts that I did not really understand, so here Claude defined them:
-
+!!! info
+    In this part, there were many concepts that I did not really understand, so Claude defined them, here and in the next two sections.
 
 ### What is data locality?
 
@@ -61,9 +63,8 @@ In programming, "static vs dynamic memory" means: memory reserved at compile tim
 - But each bit takes very little space, so it is cheap and we can have a lot of it (GB).
 
 !!! tip "Easy way to remember"
-    **SRAM** = small and fast → used for the **cache**.
-    **DRAM** = big and slower → used for the **main memory**.
-
+    - **SRAM** = small and fast → used for the **cache**.
+    - **DRAM** = big and slower → used for the **main memory**.
 
 ### Fast memory
 
@@ -97,7 +98,7 @@ The pyramid shows the different kinds of memory and storage ordered by speed. Fr
 
 Going **down** the pyramid, memory gets bigger and cheaper per byte, but also slower. Going **up**, it gets faster but smaller and more expensive.
 
-**What does "attached to the CPU" mean?**
+#### What does "attached to the CPU" mean?
 
 Registers, cache and main memory are the memories that the CPU can use **directly with its instructions** (`load` / `store`):
 
@@ -107,7 +108,7 @@ Registers, cache and main memory are the memories that the CPU can use **directl
 
 Everything below (SSD, HDD, network storage) is **not** attached to the CPU. It is accessed as an I/O device through a bus like PCIe or SATA, with the help of the operating system and drivers, and data must first be copied into main memory before the CPU can use it.
 
-**Constraints to keep in mind**
+#### Constraints to keep in mind
 
 | Level | Approx. latency | Size | Data unit | Who manages it | Keeps data without power? |
 |---|---|---|---|---|---|
@@ -124,7 +125,6 @@ Everything below (SSD, HDD, network storage) is **not** attached to the CPU. It 
 - **Who controls it**: the programmer does not control the cache directly. It works automatically, so the only way to use it well is to write code with good **data locality**.
 - **Shared resources**: the L3 cache and the memory bandwidth are shared between all the cores, so one core can slow down the others.
 - **NUMA**: in servers with more than one CPU (socket), each CPU has its own attached main memory. Reading the memory attached to the *other* CPU is slower.
-
 
 ### Computer architecture: how the CPU and memory are connected
 
@@ -157,7 +157,7 @@ Most computers follow the **von Neumann architecture**: the program (its instruc
    └────────────────────┘
 ```
 
-**Main components**
+#### Main components
 
 - **CPU**: the chip that executes the instructions. Inside it we find:
     - **Cores**: each core is an independent processor, so a CPU with 8 cores can run 8 things at the same time. Each core has:
@@ -171,7 +171,7 @@ Most computers follow the **von Neumann architecture**: the program (its instruc
 - **Buses**: the "roads" that carry the data. The **memory bus** (DDR) goes between the CPU and the main memory, and the **PCIe bus** between the CPU and the devices.
 - **I/O devices**: the **NIC** (Network Interface Card, sends and receives packets), the **SSD** (storage), the **GPU**, etc.
 
-**How the CPU works with memory**
+#### How the CPU works with memory
 
 A core repeats the same cycle all the time:
 
@@ -181,7 +181,7 @@ A core repeats the same cycle all the time:
 
 Every time the core needs data, it looks for it in L1 → L2 → L3 → main memory, in that order. This is the pyramid in action: each level where the data is not found adds more waiting time.
 
-**The journey of a packet**
+#### The journey of a packet
 
 1. A packet arrives at the **NIC**.
 2. The NIC copies the packet into a buffer in **main memory** using **DMA** (Direct Memory Access), without using the CPU.
@@ -191,6 +191,10 @@ Every time the core needs data, it looks for it in L1 → L2 → L3 → main mem
 
 !!! info "Key idea"
     Every packet passes through main memory, and every decision is made in the registers of a core. The time spent moving data between these two places is what limits how fast the data plane can be.
+
+---
+
+## Hardware for packet processing
 
 ### ASICs (Application-specific integrated circuits)
 
@@ -256,7 +260,11 @@ The SoC-based ones are often called **DPUs** (Data Processing Units). Examples: 
 | Programmable | No, fixed functions | Yes (FPGA, Arm cores, P4, eBPF) |
 | Cost | Low | High |
 
-### SYN flooding attack
+---
+
+## Answers to my questions
+
+### What is a SYN flooding attack?
 
 A denial-of-service (DoS) attack that abuses the TCP three-way handshake (`SYN` → `SYN-ACK` → `ACK`):
 
@@ -266,7 +274,7 @@ A denial-of-service (DoS) attack that abuses the TCP three-way handshake (`SYN` 
 
 Common defenses are **SYN cookies** (the server does not store state until the handshake is completed), rate limiting, and dropping the malicious packets as early as possible in the data plane, for example with **XDP/eBPF** before they reach the kernel TCP stack.
 
-### OSPF
+### What is OSPF?
 
 **Open Shortest Path First** is a link-state routing protocol used *inside* one network or autonomous system (an IGP, Interior Gateway Protocol).
 
@@ -276,3 +284,25 @@ Common defenses are **SYN cookies** (the server does not store state until the h
 - Big networks are divided into **areas**, all connected to the backbone area 0.
 
 OSPF is a good example of a **control plane** task: it runs on the CPU, with low frequency and a lot of code. Its result (the routing table) is installed in the forwarding table that the **data plane** uses for every packet.
+
+---
+
+## Key takeaways
+
+- The data plane does simple tasks for every packet at high speed, and the control plane does complex tasks with low frequency.
+- The time to handle a packet is limited by the arrival of the next one, so we must avoid bottlenecks.
+- Memory is a compromise between speed, size and cost, and good data locality is the way to use the cache well.
+- SmartNICs can run part of the data plane on the card, so the CPU is free for the applications.
+
+## Open questions
+
+- [x] [What is data locality?](#what-is-data-locality)
+- [x] [What is a SYN flooding attack?](#what-is-a-syn-flooding-attack)
+- [x] [What is OSPF?](#what-is-ospf)
+
+---
+
+## Resources
+
+- [Linux Network Stack](../03-linux-network-stack/index.md): what happens to the packet inside the kernel
+- [eBPF class notes](../07-ebpf/index.md): eBPF, XDP and SmartNICs
